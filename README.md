@@ -60,13 +60,13 @@ serveur, avec un sous-domaine déjà créé dans YunoHost (et son certificat
 Let's Encrypt) :
 
 ```bash
-sudo yunohost app install https://github.com/<votre-compte>/open-supernote-cloud_ynh
+sudo yunohost app install https://github.com/discoverer3000/open-supernote-cloud_ynh
 ```
 
 Ou en non-interactif, en précisant le domaine :
 
 ```bash
-sudo yunohost app install https://github.com/<votre-compte>/open-supernote-cloud_ynh \
+sudo yunohost app install https://github.com/discoverer3000/open-supernote-cloud_ynh \
   --args "domain=notes.exemple.fr&path=/&init_main_permission=visitors"
 ```
 
