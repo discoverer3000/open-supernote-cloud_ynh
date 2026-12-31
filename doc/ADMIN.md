@@ -63,3 +63,15 @@ sources, so it needs network access, like an install.
   `config.yaml` (`mcp_enabled: false`, `metrics_enabled: false`, no AI
   provider configured). Re-enabling them means editing the package
   template and reviewing the upstream documentation first.
+- Proxy handling is `proxy_mode: relaxed` (upstream's recommended mode
+  behind nginx): nginx overwrites `X-Forwarded-For` with the real
+  client address, and the app only listens on loopback, so forged
+  forwarded headers from clients never reach it. Do not switch to
+  `strict` + `trusted_proxies` without reading the package README:
+  upstream counts each trusted entry as one expected proxy hop and
+  rejects everything else with HTTP 400, including local health
+  checks and the admin CLI.
+- The app log is `/var/log/open-supernote-cloud/open-supernote-cloud.log`
+  (rotated by logrotate); `journalctl` only shows systemd lifecycle
+  events. If the package health check fails during install/upgrade,
+  the tail of the app log is dumped into the YunoHost operation log.

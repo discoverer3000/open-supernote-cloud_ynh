@@ -8,7 +8,7 @@ description.en = "Unofficial, lightweight private cloud server to sync a Superno
 description.fr = "Serveur cloud privé léger et non officiel pour synchroniser une tablette Supernote chez vous"
 
 # Upstream version (allenporter/supernote) + YunoHost packaging revision
-version = "0.30.1~ynh1"
+version = "0.30.1~ynh2"
 
 maintainers = []
 

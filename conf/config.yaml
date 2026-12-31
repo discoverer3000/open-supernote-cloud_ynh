@@ -12,11 +12,19 @@ storage_dir: __DATA_DIR__/storage
 
 base_url: https://__DOMAIN__
 
-# Only trust forwarded headers coming from the local nginx.
-proxy_mode: strict
-trusted_proxies:
-  - 127.0.0.1
-  - ::1
+# Behind the local nginx reverse proxy: 'relaxed' trusts the immediate
+# upstream proxy (the mode upstream recommends behind Caddy/Nginx).
+# Do NOT use 'strict' here: upstream translates trusted_proxies into
+# XForwardedStrict hops, i.e. each entry is one expected proxy hop, so
+# [127.0.0.1, ::1] demands a 2-value X-Forwarded-For chain and rejects
+# both nginx traffic (1 value) and direct loopback requests (health
+# check, admin CLI) with HTTP 400. Forged X-Forwarded-For from clients
+# is not a concern: nginx overwrites the header with $remote_addr (see
+# conf/nginx.conf) and the app only listens on loopback.
+# Note: the systemd unit also sets SUPERNOTE_* environment variables
+# (host, port, storage_dir, base_url, proxy_mode, web/mcp/metrics),
+# which take precedence over this file; keep both in sync.
+proxy_mode: relaxed
 
 log_level: INFO
 

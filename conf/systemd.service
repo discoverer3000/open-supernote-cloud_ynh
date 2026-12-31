@@ -8,6 +8,17 @@ User=__APP__
 Group=__APP__
 WorkingDirectory=__DATA_DIR__
 Environment=HOME=__INSTALL_DIR__
+# Critical settings are also pinned via environment variables, which
+# upstream resolves with priority over config.yaml (env > yaml). They
+# mirror conf/config.yaml; keep both in sync when editing the package.
+Environment=SUPERNOTE_HOST=127.0.0.1
+Environment=SUPERNOTE_PORT=__PORT__
+Environment=SUPERNOTE_STORAGE_DIR=__DATA_DIR__/storage
+Environment=SUPERNOTE_BASE_URL=https://__DOMAIN__
+Environment=SUPERNOTE_PROXY_MODE=relaxed
+Environment=SUPERNOTE_WEB_ENABLED=true
+Environment=SUPERNOTE_MCP_ENABLED=false
+Environment=SUPERNOTE_METRICS_ENABLED=false
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=__INSTALL_DIR__/venv/bin/supernote serve --config-dir __DATA_DIR__/config

@@ -79,17 +79,50 @@ osc_system_config() {
         --log="/var/log/$app/$app.log"
 }
 
+# Dump everything needed to diagnose a failed health check into the
+# installation output, so a failure is self-diagnosable from the
+# YunoHost log alone (the app log file is deleted by the rollback).
+# The app log is sanitized by upstream (no tokens unless
+# trace_log_unsafe is enabled, which this package never does); we do
+# not dump the config or the process environment.
+osc_dump_diagnostics() {
+    echo "----- $app diagnostics -----"
+    echo "--- systemctl status $app ---"
+    systemctl status "$app" --no-pager -l 2>&1 | head -n 30 || true
+    echo "--- listening sockets (port $port) ---"
+    (ss -ltnp 2>/dev/null || ss -ltn 2>/dev/null || netstat -ltn 2>/dev/null) \
+        | grep -E "[:.]$port\b" || echo "(nothing listening on port $port)"
+    echo "--- last 100 lines of /var/log/$app/$app.log ---"
+    if [ -f "/var/log/$app/$app.log" ]; then
+        tail -n 100 "/var/log/$app/$app.log" || true
+    else
+        echo "(log file not found)"
+    fi
+    echo "----- end of $app diagnostics -----"
+}
+
 # Wait until the service answers its liveness endpoint, fail loudly
-# (with a pointer to the logs) if it does not come up.
+# (with diagnostics, see above) if it does not come up. First startup
+# runs the database migrations before binding the port (~40 s observed
+# on a real server, more on slow hardware), hence the generous 180 s
+# budget. Distinguish "not listening yet" (curl code 000) from
+# "listening but answering an HTTP error" in the failure message.
 osc_wait_healthy() {
-    local i
-    for i in $(seq 1 45); do
-        if curl -fsS --max-time 2 "http://127.0.0.1:$port/api/health" >/dev/null 2>&1; then
+    local i code="000"
+    for i in $(seq 1 90); do
+        code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 \
+            "http://127.0.0.1:$port/api/health" 2>/dev/null) || code="000"
+        if [ "$code" = "200" ]; then
             return 0
         fi
         sleep 2
     done
-    ynh_die "The service did not answer on http://127.0.0.1:$port/api/health after 90 seconds. Check the logs with: journalctl -u $app -n 100 --no-pager  (and /var/log/$app/$app.log)"
+    osc_dump_diagnostics
+    if [ "$code" = "000" ]; then
+        ynh_die "The service is not listening on http://127.0.0.1:$port/api/health after 180 seconds (connection refused/timeout; first startup runs database migrations before binding). See the diagnostics above, in particular the app log tail. / Le service n'écoute toujours pas sur http://127.0.0.1:$port/api/health après 180 secondes ; voir le diagnostic ci-dessus, notamment la fin du journal de l'application."
+    else
+        ynh_die "The service listens on port $port but GET /api/health answered HTTP $code instead of 200 for 180 seconds. See the diagnostics above, in particular the app log tail. / Le service écoute sur le port $port mais GET /api/health répond HTTP $code au lieu de 200 ; voir le diagnostic ci-dessus, notamment la fin du journal de l'application."
+    fi
 }
 
 osc_start_and_check() {

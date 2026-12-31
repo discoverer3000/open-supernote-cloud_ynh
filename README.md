@@ -60,13 +60,13 @@ serveur, avec un sous-domaine déjà créé dans YunoHost (et son certificat
 Let's Encrypt) :
 
 ```bash
-sudo yunohost app install https://github.com/discoverer3000/open-supernote-cloud_ynh
+sudo yunohost app install https://github.com/<votre-compte>/open-supernote-cloud_ynh
 ```
 
 Ou en non-interactif, en précisant le domaine :
 
 ```bash
-sudo yunohost app install https://github.com/discoverer3000/open-supernote-cloud_ynh \
+sudo yunohost app install https://github.com/<votre-compte>/open-supernote-cloud_ynh \
   --args "domain=notes.exemple.fr&path=/&init_main_permission=visitors"
 ```
 
@@ -105,8 +105,57 @@ l'interface web sur `https://<votre-sous-domaine>`.
 3. `sudo yunohost backup create --apps open-supernote-cloud`, puis test de
    restauration (idéalement sur une VM de test) avant de synchroniser
    toute votre bibliothèque.
-4. En cas de souci : `sudo journalctl -u open-supernote-cloud -n 100` et
-   `/var/log/open-supernote-cloud/open-supernote-cloud.log`.
+4. En cas de souci : le journal de l'application est
+   `/var/log/open-supernote-cloud/open-supernote-cloud.log`
+   (`journalctl -u open-supernote-cloud` ne montre que le cycle de vie
+   systemd, la sortie de l'app va dans ce fichier, tourné par logrotate).
+   Si le contrôle de santé échoue pendant l'installation, le package
+   verse automatiquement la fin de ce journal, l'état du service et les
+   ports en écoute dans le journal d'installation YunoHost : c'est ce
+   journal complet qu'il faut transmettre pour diagnostic.
+
+## Correction 0.30.1~ynh2 (échec de la première installation réelle)
+
+La première installation réelle (YunoHost 12.1.46, amd64) a échoué au
+contrôle de santé du package, puis YunoHost a tout rollbacké. Le journal
+de l'app a montré la cause : l'app écoutait bien sur le bon port après
+~40 s de migrations de base, mais répondait **HTTP 400** à chaque
+requête locale directe (`Too many X-Forwarded-For values: [...],
+expected 3`, middleware `aiohttp_remotes`). Notre `config.yaml`
+utilisait `proxy_mode: strict` avec `trusted_proxies: [127.0.0.1, ::1]` ;
+or l'amont traduit chaque entrée de `trusted_proxies` en un *saut* de
+proxy attendu par `XForwardedStrict` : il exigeait donc une chaîne
+`X-Forwarded-For` de 2 valeurs, alors que nginx n'en envoie qu'une et
+que les requêtes directes (contrôle de santé, CLI admin) n'en envoient
+aucune. Le trafic réel via nginx aurait été rejeté de la même façon.
+
+Corrections en `~ynh2` :
+
+- `proxy_mode: relaxed` (le mode recommandé par l'amont derrière
+  nginx/Caddy), sans `trusted_proxies`. Les requêtes directes en
+  loopback passent, le trafic nginx aussi.
+- nginx **écrase** `X-Forwarded-For` avec `$remote_addr` au lieu de
+  l'allonger (`$proxy_add_x_forwarded_for`) : un en-tête forgé par un
+  client n'atteint jamais l'app, qui n'écoute que sur loopback.
+- Réglages critiques aussi épinglés en variables `SUPERNOTE_*` dans
+  l'unité systemd (priorité env > YAML chez l'amont) : host, port,
+  storage, base_url, proxy_mode, web/mcp/metrics.
+- Contrôle de santé : budget porté de 90 à 180 s (premier démarrage =
+  migrations avant écoute), message distinguant « pas encore en
+  écoute » de « répond en erreur HTTP », et diagnostic automatique
+  (état du service, ports en écoute, fin du journal de l'app) versé
+  dans le journal d'installation en cas d'échec.
+
+**Réinstaller après cet échec** : l'installation ratée a été
+entièrement rollbackée, il n'y a rien à désinstaller. Poussez la
+version corrigée du package sur votre dépôt GitHub, puis relancez
+exactement la même commande :
+
+```bash
+sudo yunohost app install https://github.com/<votre-compte>/open-supernote-cloud_ynh
+```
+
+et créez le compte admin immédiatement après (voir plus haut).
 
 ## Mise à jour
 
