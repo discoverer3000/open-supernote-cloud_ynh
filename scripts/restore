@@ -1,0 +1,46 @@
+#!/bin/bash
+# Keep this path for calling _common.sh inside the execution's context
+# of backup and restore scripts.
+source ../settings/scripts/_common.sh
+source /usr/share/yunohost/helpers
+
+osc_check_root_path
+
+# The code and virtualenv are rebuilt from the pinned, integrity-
+# checked sources instead of being restored from the archive: the
+# backup stays small and architecture-independent. This needs network
+# access (GitHub + PyPI + the Python 3.13 download), like an install.
+ynh_script_progression "Setting up source files..."
+osc_setup_sources
+
+ynh_script_progression "Rebuilding the Python virtualenv..."
+osc_build_venv
+
+ynh_script_progression "Restoring configuration and synced files..."
+osc_ensure_dirs
+ynh_restore "$data_dir/config"
+ynh_restore "$data_dir/storage/supernote-user-data"
+
+if [ -f ./supernote.db ]; then
+    mkdir -p "$data_dir/storage/system"
+    cp ./supernote.db "$data_dir/storage/system/supernote.db"
+    chmod 600 "$data_dir/storage/system/supernote.db"
+else
+    ynh_print_warn "No supernote.db snapshot in this backup: the app will start with an empty database."
+fi
+chown -R "$app:$app" "$data_dir"
+
+# Regenerate config.yaml so domain/port match this server, even if the
+# backup was taken on another machine.
+ynh_script_progression "Regenerating the app configuration..."
+osc_write_config
+
+ynh_script_progression "Restoring system configurations..."
+osc_system_config
+
+ynh_script_progression "Starting the service..."
+osc_start_and_check
+
+ynh_systemctl --service=nginx --action=reload
+
+ynh_script_progression "Restoration completed for $app"

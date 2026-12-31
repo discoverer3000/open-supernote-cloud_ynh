@@ -1,0 +1,84 @@
+#:schema https://raw.githubusercontent.com/YunoHost/apps/main/schemas/manifest.v2.schema.json
+
+packaging_format = 2
+
+id = "open-supernote-cloud"
+name = "Open Supernote Cloud"
+description.en = "Unofficial, lightweight private cloud server to sync a Supernote tablet on your own server"
+description.fr = "Serveur cloud privé léger et non officiel pour synchroniser une tablette Supernote chez vous"
+
+# Upstream version (allenporter/supernote) + YunoHost packaging revision
+version = "0.30.1~ynh1"
+
+maintainers = []
+
+[upstream]
+license = "Apache-2.0"
+website = "https://allenporter.github.io/supernote/"
+admindoc = "https://allenporter.github.io/supernote/supernote/guides/bootstrap_guide.html"
+userdoc = "https://allenporter.github.io/supernote/supernote/guides/bootstrap_guide.html"
+code = "https://github.com/allenporter/supernote"
+
+[integration]
+yunohost = ">= 12.1.17"
+helpers_version = "2.1"
+architectures = ["amd64", "arm64"]
+# Single instance only: the app must live at the root of a dedicated
+# (sub)domain, and one private cloud per server is the intended use.
+multi_instance = false
+# Accounts are managed by the app itself: no YunoHost LDAP login, no SSO.
+ldap = false
+sso = false
+disk = "1G"
+ram.build = "1G"
+ram.runtime = "400M"
+
+[install]
+    [install.domain]
+    type = "domain"
+
+    [install.path]
+    type = "path"
+    default = "/"
+    help.en = "Use a dedicated (sub)domain and keep the root path '/': sub-paths are not supported by this package."
+    help.fr = "Utilisez un (sous-)domaine dédié et gardez le chemin racine '/' : les sous-chemins ne sont pas pris en charge par ce package."
+
+    [install.init_main_permission]
+    type = "group"
+    default = "visitors"
+    help.en = "Keep 'visitors': the tablet must be able to reach the service, authentication is handled by the app itself. Create the first (admin) account immediately after installation."
+    help.fr = "Gardez « visitors » : la tablette doit pouvoir joindre le service, l'authentification est assurée par l'application elle-même. Créez le premier compte (admin) immédiatement après l'installation."
+
+[resources]
+    [resources.sources]
+        # Upstream application (contains uv.lock for reproducible dependencies)
+        [resources.sources.main]
+        url = "https://github.com/allenporter/supernote/archive/refs/tags/0.30.1.tar.gz"
+        sha256 = "bbe6cb6c6c069163404fd557bbb0320a50bbe099cf4ebcdba44f3c6a228f4601"
+        autoupdate.strategy = "latest_github_tag"
+
+        # uv, used to provision an isolated Python 3.13 and the virtualenv.
+        # YunoHost 12 (Debian Bookworm) ships Python 3.11, upstream needs >= 3.13.
+        [resources.sources.uv]
+        amd64.url = "https://github.com/astral-sh/uv/releases/download/0.13.17/uv-x86_64-unknown-linux-gnu.tar.gz"
+        amd64.sha256 = "aed32e5d7f83da8d91dc5cd266791282eb2c4d0393ae825d26786d1cf72ac55c"
+        arm64.url = "https://github.com/astral-sh/uv/releases/download/0.13.17/uv-aarch64-unknown-linux-gnu.tar.gz"
+        arm64.sha256 = "2eefc2d3869caf3d37b709ac7c06b5edf41fedae286a0c0d98f62ee20f8980b4"
+        autoupdate.strategy = "latest_github_release"
+        autoupdate.asset.amd64 = "uv-x86_64-unknown-linux-gnu.tar.gz"
+        autoupdate.asset.arm64 = "uv-aarch64-unknown-linux-gnu.tar.gz"
+
+    [resources.system_user]
+
+    [resources.install_dir]
+
+    [resources.data_dir]
+
+    [resources.permissions]
+    main.url = "/"
+
+    [resources.ports]
+    # Internal port only, reverse-proxied by nginx. Never exposed publicly.
+
+    [resources.apt]
+    packages = "sqlite3, ca-certificates, curl"

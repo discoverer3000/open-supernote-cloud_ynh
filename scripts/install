@@ -1,0 +1,25 @@
+#!/bin/bash
+source _common.sh
+source /usr/share/yunohost/helpers
+
+osc_check_root_path
+
+ynh_script_progression "Setting up source files..."
+osc_setup_sources
+
+ynh_script_progression "Creating data directories..."
+osc_ensure_dirs
+
+ynh_script_progression "Installing Python 3.13 and dependencies (this can take a few minutes)..."
+osc_build_venv
+
+ynh_script_progression "Adding configuration files..."
+osc_write_config
+
+ynh_script_progression "Adding system configurations..."
+osc_system_config
+
+ynh_script_progression "Starting the service..."
+osc_start_and_check
+
+ynh_script_progression "Installation of $app completed. Create the first (admin) account right away, see the post-install instructions."

@@ -1,0 +1,35 @@
+#!/bin/bash
+# Keep this path for calling _common.sh inside the execution's context
+# of backup and restore scripts.
+source ../settings/scripts/_common.sh
+source /usr/share/yunohost/helpers
+
+ynh_print_info "Declaring files to be backed up..."
+
+# Consistent SQLite snapshot taken while the service keeps running
+# (the backup script only declares paths, the core copies them after
+# this script returns, so stopping the service here is not an option).
+# The snapshot lands in the archive root as ./supernote.db, like the
+# db.sql dump of MySQL apps.
+if [ -f "$data_dir/storage/system/supernote.db" ]; then
+    sqlite3 "$data_dir/storage/system/supernote.db" ".backup './supernote.db'"
+    chmod 600 ./supernote.db
+else
+    ynh_print_warn "No database found at $data_dir/storage/system/supernote.db, backing up without it."
+fi
+
+# App configuration and the synced files. The derived page cache
+# (storage/supernote-cache) and in-flight uploads (storage/temp) are
+# intentionally excluded: they are regenerated on demand.
+# The code and virtualenv ($install_dir) are not backed up either:
+# the restore script rebuilds them from the pinned sources.
+ynh_backup "$data_dir/config"
+ynh_backup "$data_dir/storage/supernote-user-data"
+
+# System configuration (kept for reference/manual recovery; the
+# restore script regenerates it from the package templates).
+ynh_backup "/etc/nginx/conf.d/$domain.d/$app.conf"
+ynh_backup "/etc/systemd/system/$app.service"
+ynh_backup "/etc/logrotate.d/$app"
+
+ynh_print_info "Backup script completed for $app. (YunoHost will then actually copy those files to the archive)."

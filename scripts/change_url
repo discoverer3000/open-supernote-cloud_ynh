@@ -1,0 +1,21 @@
+#!/bin/bash
+source _common.sh
+source /usr/share/yunohost/helpers
+
+# $domain/$path hold the new location here.
+osc_check_root_path
+
+ynh_script_progression "Stopping the service..."
+ynh_systemctl --service="$app" --action="stop"
+
+ynh_script_progression "Updating NGINX configuration..."
+ynh_config_change_url_nginx
+
+# Regenerate config.yaml so base_url follows the new domain.
+ynh_script_progression "Updating the app configuration (base_url)..."
+osc_write_config
+
+ynh_script_progression "Starting the service..."
+osc_start_and_check
+
+ynh_script_progression "Change of URL completed for $app"
