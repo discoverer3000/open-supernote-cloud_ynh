@@ -1,5 +1,7 @@
 # Open Supernote Cloud — package YunoHost
 
+[![Built with Muse](https://vibecoded.fyi/badges/flat/llms/llama.svg)](https://vibecoded.fyi/)
+
 Package YunoHost **natif** (sans Docker) pour
 [Open Private Cloud for Supernote](https://github.com/allenporter/supernote),
 le serveur communautaire libre qui parle le protocole Private Cloud de
